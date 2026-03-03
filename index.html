@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>โค้ดตรวจจับเปลวไฟ</title>
+
+<style>
+body {
+    margin: 0;
+    font-family: Arial, sans-serif;
+    background: #0f172a;
+    color: white;
+}
+
+/* ใช้เต็มหน้าจอแนวตั้ง */
+.container {
+    width: 100%;
+    padding: 15px;
+    box-sizing: border-box;
+}
+
+h1 {
+    text-align: center;
+    margin-bottom: 15px;
+    font-size: 20px;
+}
+
+/* กล่องโค้ด */
+pre {
+    background: #1e293b;
+    padding: 15px;
+    border-radius: 12px;
+    overflow: auto; /* เลื่อนแนวตั้ง + แนวนอนได้ */
+    color: #00ff88;
+    font-family: monospace;
+    font-size: 14px;
+    line-height: 1.5;
+    white-space: pre; /* รักษารูปแบบโค้ด */
+}
+
+/* ปุ่ม */
+button {
+    width: 100%;
+    margin-top: 15px;
+    padding: 12px;
+    border: none;
+    border-radius: 10px;
+    background: #22c55e;
+    color: white;
+    font-size: 16px;
+    cursor: pointer;
+}
+
+/* ปรับมือถือ */
+@media (max-width: 600px) {
+    pre {
+        font-size: 13px;
+    }
+}
+</style>
+</head>
+
+<body>
+
+<div class="container">
+    <h1>โค้ดตรวจจับเปลวไฟ</h1>
+
+<pre id="codeBlock">
+#include <ESP8266WiFi.h>
+#include <WiFiClientSecure.h>
+#include <UniversalTelegramBot.h>
+#include <ArduinoJson.h>
+
+// ================= WiFi =================
+const char* ssid = "Takub1234";
+const char* password = "tamvp0651";
+
+// ================= Telegram =================
+const char* botToken = "8073472936:AAGmmRHSLQFLfchvsHu0D8FnNs6qJ4H42ZA";
+const char* chatID  = "5964734101";
+
+WiFiClientSecure client;
+UniversalTelegramBot bot(botToken, client);
+
+// ================= เซนเซอร์ =================
+int thresholdValue = 600;
+bool previousAlert = false;
+bool messageSent = false;
+
+// ================= Buzzer =================
+const int buzzerPin = D5;
+bool buzzerActive = false;
+unsigned long buzzerStartTime = 0;
+unsigned long lastToneSwitch = 0;
+bool toneState = false;
+
+void setup() {
+
+  Serial.begin(115200);
+  pinMode(buzzerPin, OUTPUT);
+
+  WiFi.begin(ssid, password);
+  Serial.print("Connecting to WiFi");
+
+  while (WiFi.status() != WL_CONNECTED) {
+    delay(1000);
+    Serial.print(".");
+  }
+
+  Serial.println("\nConnected!");
+  client.setInsecure();
+
+  bot.sendMessage(chatID, "✅ ระบบเริ่มทำงานแล้ว", "");
+}
+
+void loop() {
+
+  unsigned long currentMillis = millis();
+  int sensorValue = analogRead(A0);
+  Serial.println(sensorValue);
+
+  bool alertNow = sensorValue > thresholdValue;
+
+  // ===== เริ่มรอบใหม่ =====
+  if (alertNow && !previousAlert) {
+
+    messageSent = false;   // รีเซ็ตรอบใหม่
+  }
+
+  // ===== ส่งข้อความครั้งเดียว =====
+  if (alertNow && !messageSent) {
+
+    String message = "🔥 ตรวจพบค่าผิดปกติโปรดเช็ค = " + String(sensorValue);
+
+    bot.sendMessage(chatID, message, "");
+
+    messageSent = true;
+
+    // หลังส่งเสร็จ เริ่มเสียง 10 วิ
+    buzzerActive = true;
+    buzzerStartTime = currentMillis;
+  }
+
+  // ===== เสียงไซเรน 10 วิ =====
+  if (buzzerActive) {
+
+    if (currentMillis - lastToneSwitch >= 120) {
+      lastToneSwitch = currentMillis;
+      toneState = !toneState;
+
+      if (toneState)
+        tone(buzzerPin, 1200);
+      else
+        tone(buzzerPin, 2000);
+    }
+
+    if (currentMillis - buzzerStartTime >= 15000) {
+      noTone(buzzerPin);
+      buzzerActive = false;
+    }
+  }
+
+  previousAlert = alertNow;
+}
+</pre>
+
+<button onclick="copyCode()">📋 คัดลอกโค้ด</button>
+</div>
+
+<script>
+function copyCode() {
+    const text = document.getElementById("codeBlock").innerText;
+    navigator.clipboard.writeText(text);
+    alert("คัดลอกโค้ดแล้ว!");
+}
+</script>
+
+</body>
+</html>
